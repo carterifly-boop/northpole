@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000000">
+<title>&#8203;</title>
+<style>
+html{--a:#ff5a3c;--b:#f21d0e;--c:#a60d06b0}
+html.m{--a:#6db4ff;--b:#1c6dff;--c:#0a3cb8b0}
+html.r{--a:#7dff8a;--b:#16d63a;--c:#08801fb0}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .4s}
+.on video{opacity:1}
+button{position:fixed;inset:0;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer;transition:opacity .35s}
+.on button{opacity:0;pointer-events:none}
+/* films are wide: on an upright phone they play sideways and fill the screen, rotation lock or not */
+@media (orientation:portrait){video{inset:auto;top:50%;left:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}}
+/* the blade is the loading bar and the play button */
+i{position:absolute;left:50%;bottom:34%;width:7px;height:32%;margin-left:-3.5px;border-radius:7px;background:#fff;transform:scaleY(var(--p,0));transform-origin:bottom;transition:transform .3s ease-out;box-shadow:0 0 8px 2px var(--a),0 0 26px 7px var(--b),0 0 80px 20px var(--c)}
+.ready i{animation:hum 1.8s ease-in-out infinite}
+@keyframes hum{50%{box-shadow:0 0 12px 4px var(--a),0 0 42px 13px var(--b),0 0 120px 36px var(--c)}}
+@media (prefers-reduced-motion:reduce){.ready i{animation:none}}
+button:focus-visible{outline:2px solid #fff4;outline-offset:-8px}
+p{position:fixed;inset:auto 0 24%;margin:0;text-align:center;color:#8a8a8a;font:300 15px/1.4 system-ui,sans-serif;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<video playsinline preload="auto"></video>
+<button aria-label="Play" disabled><i></i></button>
+<p role="status" hidden></p>
+<script>
+// The link is #<file>.<key>. Browsers never send the part after # to the server,
+// so the host only ever holds a locked file. Only the printed code can open it.
+const root = document.documentElement, v = document.querySelector('video'), b = document.querySelector('button'), msg = document.querySelector('p');
+const say = t => { msg.textContent = t; msg.hidden = false; };
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function load() {
+  const [file, key] = location.hash.slice(1).split('.');
+  if (!/^[a-z0-9]{6,20}$/.test(file || '') || !key) return say('Scan the code again');
+  root.classList.add(file[0]); // m blue, r green, anything else red
+  let k;
+  try { k = await crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['decrypt']); } catch { return say('Scan the code again'); }
+  let data;
+  for (let tries = 0; ; tries++) {
+    try {
+      const r = await fetch(file + '.bin');
+      if (!r.ok) throw r.status;
+      const total = +r.headers.get('content-length') || 24e6, rd = r.body.getReader(), parts = [];
+      let got = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; root.style.setProperty('--p', Math.min(.96, got / total)); }
+      data = new Uint8Array(await new Blob(parts).arrayBuffer());
+      break;
+    } catch (e) {
+      if (tries === 2) { say('No signal. Tap to try again'); b.disabled = false; b.onclick = () => location.reload(); return; }
+      await new Promise(f => setTimeout(f, 1200));
+    }
+  }
+  let clear;
+  try { clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, k, data.subarray(12)); } catch { return say('Scan the code again'); }
+  v.src = URL.createObjectURL(new Blob([clear], { type: 'video/mp4' }));
+  root.style.setProperty('--p', 1);
+  root.classList.add('ready');
+  b.disabled = false;
+  b.onclick = async () => {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // sound even with the ringer switched off
+    v.currentTime = 0;
+    try { await v.play(); root.classList.add('on'); } catch { say('Tap again'); }
+  };
+  v.onended = () => root.classList.remove('on');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { v.pause(); root.classList.remove('on'); } });
+addEventListener('hashchange', () => location.reload());
+load();
+</script>
+</body>
+</html>
