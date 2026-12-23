@@ -65,7 +65,7 @@ const awake = async () => { try { lock = await navigator.wakeLock.request('scree
 
 // Keeps every byte it already has. A dropped or silent connection picks up where it stopped.
 function download(url) {
-  let parts = [], got = 0, total = 0, tag = null;
+  let parts = [], got = 0, total = 0, exact = false, tag = null;
   return async () => {
     for (let fails = 0; ;) {
       const stop = new AbortController();
@@ -74,13 +74,15 @@ function download(url) {
       try {
         alive();
         const r = await fetch(url, { signal: stop.signal, ...(got && { headers: { Range: `bytes=${got}-` }, cache: 'no-store' }) });
-        const t = r.headers.get('etag');
+        const t = (r.headers.get('etag') || '').replace(/^W\//, '');
+        const zipped = !!r.headers.get('content-encoding'); // then content-length is the zipped size: fine for the bar, wrong for the end check
         if (got && (r.status !== 206 || t !== tag)) { // the host sent a whole or a different file: start clean
           parts = []; got = 0;
           if (r.status === 206) { stop.abort(); throw 'changed'; }
         }
         if (!r.ok) throw r.status;
-        if (!got) { tag = t; total = +r.headers.get('content-length') || 0; }
+        if (!got) { tag = t; total = +r.headers.get('content-length') || 0; exact = !zipped; }
+        else { total = +(r.headers.get('content-range') || '').split('/')[1] || 0; exact = !!total; }
         const rd = r.body.getReader();
         for (;;) {
           const { done, value } = await rd.read();
@@ -88,7 +90,7 @@ function download(url) {
           alive(); parts.push(value); got += value.length; say('');
           progress(Math.min(.97, got / (total || 11e6)));
         }
-        if (total && got < total) throw 'short';
+        if (exact && got < total) throw 'short'; // a cut zipped file errors by itself, and a damaged one will not unlock
         return new Uint8Array(await new Blob(parts).arrayBuffer());
       } catch (e) {
         if (got > before) fails = 0; // still moving, so keep going
