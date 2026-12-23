@@ -8,70 +8,147 @@
 <meta name="theme-color" content="#000000">
 <title>&#8203;</title>
 <style>
-html{--a:#ff5a3c;--b:#f21d0e;--c:#a60d06b0}
-html.m{--a:#6db4ff;--b:#1c6dff;--c:#0a3cb8b0}
-html.r{--a:#7dff8a;--b:#16d63a;--c:#08801fb0}
-html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}
-video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .4s}
+html{--a:#ff5a3c;--b:#f21d0e;--c:#a60d06b0;--w:14;--h:11}
+html.m{--a:#6db4ff;--b:#1c6dff;--c:#0a3cb8b0;--w:11;--h:14}
+html.r{--a:#7dff8a;--b:#16d63a;--c:#08801fb0;--w:11;--h:14}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent;font:400 16px/1.4 system-ui,sans-serif}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none;transition:opacity .4s}
 .on video{opacity:1}
-button{position:fixed;inset:0;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer;transition:opacity .35s}
-.on button{opacity:0;pointer-events:none}
 /* films are wide: on an upright phone they play sideways and fill the screen, rotation lock or not */
 @media (orientation:portrait){video{inset:auto;top:50%;left:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}}
-/* the blade is the loading bar and the play button */
-i{position:absolute;left:50%;bottom:34%;width:7px;height:32%;margin-left:-3.5px;border-radius:7px;background:#fff;transform:scaleY(var(--p,0));transform-origin:bottom;transition:transform .3s ease-out;box-shadow:0 0 8px 2px var(--a),0 0 26px 7px var(--b),0 0 80px 20px var(--c)}
-.ready i{animation:hum 1.8s ease-in-out infinite}
-@keyframes hum{50%{box-shadow:0 0 12px 4px var(--a),0 0 42px 13px var(--b),0 0 120px 36px var(--c)}}
-@media (prefers-reduced-motion:reduce){.ready i{animation:none}}
-button:focus-visible{outline:2px solid #fff4;outline-offset:-8px}
-p{position:fixed;inset:auto 0 24%;margin:0;text-align:center;color:#8a8a8a;font:300 15px/1.4 system-ui,sans-serif;letter-spacing:.04em}
+main{position:fixed;inset:0;display:grid;place-items:center;transition:opacity .35s}
+.on main{opacity:0;pointer-events:none}
+/* the panel's own picture, asleep and grey; colour rises with the download behind a saber blade */
+#play{position:relative;display:block;width:min(88vw,calc((96vh - 210px)*var(--w)/var(--h)));width:min(88vw,calc((96dvh - 210px)*var(--w)/var(--h)));aspect-ratio:var(--w)/var(--h);border:0;padding:0;background:#07080b;cursor:pointer;margin-bottom:calc(4vh + 180px)}
+#play:disabled{cursor:default}
+#play img{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s}
+#play img.in{opacity:1}
+#dim{filter:grayscale(1) brightness(.34)}
+#lit{clip-path:inset(calc((1 - var(--p,0))*100%) 0 0 0);transition:clip-path .4s linear,opacity .6s!important}
+#edge{position:absolute;left:-2%;right:-2%;bottom:calc(var(--p,0)*100%);height:4px;margin-bottom:-2px;border-radius:4px;background:#fff;box-shadow:0 0 7px 2px var(--a),0 0 22px 6px var(--b),0 0 60px 14px var(--c);transition:bottom .4s linear,opacity .5s}
+.ready #edge{opacity:0}
+/* the play sign sits under the picture, never over a face */
+#tri{position:absolute;left:50%;top:calc(100% + 24px);margin-left:-42px;width:84px;height:84px;border-radius:50%;background:#000a;opacity:0;transition:opacity .4s;box-shadow:0 0 0 3px #fff,0 0 12px 5px var(--a),0 0 40px 12px var(--b)}
+#tri::after{content:"";position:absolute;left:33px;top:24px;border:18px solid transparent;border-left:28px solid #fff;border-right:0}
+.ready #tri{opacity:1;animation:hum 1.8s ease-in-out infinite}
+@keyframes hum{50%{box-shadow:0 0 0 3px #fff,0 0 18px 8px var(--a),0 0 64px 22px var(--b)}}
+@media (prefers-reduced-motion:reduce){.ready #tri{animation:none}}
+button:focus-visible{outline:2px solid #fff;outline-offset:6px}
+footer{position:fixed;inset:auto 0 max(4vh,env(safe-area-inset-bottom));height:48px;display:grid;place-items:center;color:#c4c4c4;transition:opacity .35s}
+.on footer{opacity:0;pointer-events:none}
+footer p{margin:0}
+#save{min-height:48px;padding:0 28px;border:1px solid #ffffff59;border-radius:24px;background:none;color:#fff;font:inherit;cursor:pointer}
+@media (orientation:landscape){
+  #play{width:min(56vw,calc(78vh*var(--w)/var(--h)));margin:0}
+  #tri{left:calc(100% + 40px);top:50%;margin:-42px 0 0}
+  footer{inset:auto max(3vw,env(safe-area-inset-right)) max(4vh,env(safe-area-inset-bottom)) auto}
+}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <video playsinline preload="auto"></video>
-<button aria-label="Play" disabled><i></i></button>
-<p role="status" hidden></p>
+<main><button id="play" aria-label="Play" disabled><img id="dim" alt=""><img id="lit" alt=""><span id="edge"></span><span id="tri"></span></button></main>
+<footer><p role="status"></p><button id="save" hidden>Save video</button></footer>
 <script>
 // The link is #<file>.<key>. Browsers never send the part after # to the server,
-// so the host only ever holds a locked file. Only the printed code can open it.
-const root = document.documentElement, v = document.querySelector('video'), b = document.querySelector('button'), msg = document.querySelector('p');
-const say = t => { msg.textContent = t; msg.hidden = false; };
+// so the host only ever holds locked files. Only the printed code can open them.
+const VERSION = 3, STALL = 12000, TRIES = 8;
+const $ = s => document.querySelector(s), root = document.documentElement, v = $('video'), play = $('#play'), save = $('#save');
+const say = t => { $('footer p').textContent = t; };
+const wait = ms => new Promise(f => setTimeout(f, ms));
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const open = (key, d) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12) }, key, d.subarray(12));
+const progress = p => root.style.setProperty('--p', p);
+let lock;
+const awake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
+
+// Keeps every byte it already has. A dropped or silent connection picks up where it stopped.
+function download(url) {
+  let parts = [], got = 0, total = 0, tag = null;
+  return async () => {
+    for (let fails = 0; ;) {
+      const stop = new AbortController();
+      let timer, before = got;
+      const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), STALL); };
+      try {
+        alive();
+        const r = await fetch(url, { signal: stop.signal, ...(got && { headers: { Range: `bytes=${got}-` }, cache: 'no-store' }) });
+        const t = r.headers.get('etag');
+        if (got && (r.status !== 206 || t !== tag)) { // the host sent a whole or a different file: start clean
+          parts = []; got = 0;
+          if (r.status === 206) { stop.abort(); throw 'changed'; }
+        }
+        if (!r.ok) throw r.status;
+        if (!got) { tag = t; total = +r.headers.get('content-length') || 0; }
+        const rd = r.body.getReader();
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          alive(); parts.push(value); got += value.length; say('');
+          progress(Math.min(.97, got / (total || 11e6)));
+        }
+        if (total && got < total) throw 'short';
+        return new Uint8Array(await new Blob(parts).arrayBuffer());
+      } catch (e) {
+        if (got > before) fails = 0; // still moving, so keep going
+        if (++fails >= TRIES || e === 404) throw e;
+        say('Weak signal, still loading');
+        await wait(Math.min(600 * 2 ** fails, 6000));
+      } finally { clearTimeout(timer); }
+    }
+  };
+}
+
 async function load() {
   const [file, key] = location.hash.slice(1).split('.');
   if (!/^[a-z0-9]{6,20}$/.test(file || '') || !key) return say('Scan the code again');
   root.classList.add(file[0]); // m blue, r green, anything else red
   let k;
   try { k = await crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['decrypt']); } catch { return say('Scan the code again'); }
-  let data;
-  for (let tries = 0; ; tries++) {
-    try {
-      const r = await fetch(file + '.bin');
-      if (!r.ok) throw r.status;
-      const total = +r.headers.get('content-length') || 24e6, rd = r.body.getReader(), parts = [];
-      let got = 0;
-      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; root.style.setProperty('--p', Math.min(.96, got / total)); }
-      data = new Uint8Array(await new Blob(parts).arrayBuffer());
-      break;
-    } catch (e) {
-      if (tries === 2) { say('No signal. Tap to try again'); b.disabled = false; b.onclick = () => location.reload(); return; }
-      await new Promise(f => setTimeout(f, 1200));
+  awake();
+  fetch(`${file}p.bin?${VERSION}`).then(async r => {
+    if (!r.ok) return;
+    const pic = URL.createObjectURL(new Blob([await open(k, new Uint8Array(await r.arrayBuffer()))], { type: 'image/jpeg' }));
+    for (const im of [$('#dim'), $('#lit')]) { im.src = pic; im.decode().then(() => im.classList.add('in')); }
+  }).catch(() => {}); // the film still works without its picture
+
+  const url = `${file}.bin?${VERSION}`;
+  let next = download(url), clear;
+  for (let again = false; !clear;) {
+    let data;
+    try { data = await next(); } catch {
+      say('No signal. Tap to keep loading');
+      play.disabled = false;
+      await new Promise(go => { play.onclick = go; addEventListener('online', go, { once: true }); });
+      play.disabled = true; say('');
+      continue;
+    }
+    try { clear = await open(k, data); } catch {
+      if (again) return say('Scan the code again');
+      again = true; next = download(url); // one clean retry in case the file arrived damaged
     }
   }
-  let clear;
-  try { clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, k, data.subarray(12)); } catch { return say('Scan the code again'); }
-  v.src = URL.createObjectURL(new Blob([clear], { type: 'video/mp4' }));
-  root.style.setProperty('--p', 1);
+  const film = new Blob([clear], { type: 'video/mp4' });
+  v.src = URL.createObjectURL(film);
+  progress(1); say('');
   root.classList.add('ready');
-  b.disabled = false;
-  b.onclick = async () => {
+  play.disabled = false;
+  play.onclick = async () => {
     if (navigator.audioSession) navigator.audioSession.type = 'playback'; // sound even with the ringer switched off
-    v.currentTime = 0;
-    try { await v.play(); root.classList.add('on'); } catch { say('Tap again'); }
+    if (v.ended) v.currentTime = 0;
+    try { await v.play(); root.classList.add('on'); say(''); if (!lock || lock.released) awake(); } catch { say('Tap again'); }
   };
-  v.onended = () => root.classList.remove('on');
+  v.onended = () => { root.classList.remove('on'); save.hidden = false; };
+  save.onclick = async () => {
+    const f = new File([film], 'video.mp4', { type: 'video/mp4' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = v.src; a.download = f.name; a.click();
+  };
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { v.pause(); root.classList.remove('on'); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !v.paused) { v.pause(); root.classList.remove('on'); } else if (!document.hidden && !v.src) awake(); });
 addEventListener('hashchange', () => location.reload());
 load();
 </script>
